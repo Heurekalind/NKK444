@@ -1,4 +1,3 @@
-import "./style.css";
 import MarkdownIt from "markdown-it";
 import { byId, element } from "./ui.ts";
 

@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Natürlicher Klimaschutz in Kommunen – Standortdaten</title>
+    <link rel="stylesheet" href="../node_modules/leaflet/dist/leaflet.css">
+    <link rel="stylesheet" href="../src/style.css">
   </head>
   <body>
     <header class="masthead">
@@ -11,10 +13,10 @@
         <p class="eyebrow">KfW-Förderprogramm 444 · Standortdaten</p>
         <h1>Natürlicher Klimaschutz in Kommunen</h1>
         <p>Maßnahmen auf der Karte erfassen, fachlich prüfen und zur Einreichung vorbereiten.</p>
-        <nav class="site-nav"><a href="../index.html">Anwendungsfälle</a><a href="../dokumentation.html">Dokumentation</a></nav>
+        <nav class="site-nav"><a href="../index.html">Anwendungsfälle</a><a href="../dokumentation.html" target="_blank" rel="noopener" aria-label="Dokumentation (neuer Tab)">Dokumentation ↗</a></nav>
       </div>
     </header>
-    <main>
+    <main class="validator-main">
       <div id="startup" role="alert" hidden></div>
       <details id="import-panel" class="panel">
         <summary>Dateien laden</summary>
@@ -79,6 +81,9 @@
         </section>
       </div>
       <dialog id="attribute-dialog" aria-labelledby="dialog-title"></dialog>
+      <div id="unsaved-work" class="unsaved-work" role="status" hidden>
+        Noch nicht exportierte Standortdaten oder Entwürfe. Beim Verlassen der Seite können sie verloren gehen.
+      </div>
       <section id="results" class="panel" aria-labelledby="results-title">
         <h2 id="results-title" tabindex="-1">Prüfergebnis</h2>
         <p id="result-summary" role="status"></p>

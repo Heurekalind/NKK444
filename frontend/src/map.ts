@@ -1,5 +1,4 @@
 import L from "leaflet";
-import "leaflet/dist/leaflet.css";
 import { isRecord } from "./model.ts";
 import { button, byId, element } from "./ui.ts";
 import type { Geometry, Position } from "./model.ts";
@@ -54,7 +53,7 @@ function addBasemaps(map: L.Map) {
   googleLinks();
 }
 
-export function createMap(onSelect: (key: string) => void) {
+export function createMap(onSelect: (key: string) => void, onDraftChange: (dirty: boolean) => void) {
   const node = byId("map", "div");
   const map = L.map(node, { worldCopyJump: true, maxZoom: 19, zoomControl: false }).setView(germany, 6);
   L.control.zoom({ zoomInTitle: "Vergrößern", zoomOutTitle: "Verkleinern" }).addTo(map);
@@ -104,6 +103,7 @@ export function createMap(onSelect: (key: string) => void) {
     closingEdge = undefined;
     controls.hidden = true;
     node.classList.remove("is-drawing", "is-snapped");
+    onDraftChange(false);
     map.invalidateSize();
   }
   function startDraw(type: DrawType, onDraw: (geometry: Geometry) => void) {
@@ -141,7 +141,11 @@ export function createMap(onSelect: (key: string) => void) {
         icon: L.divIcon({ className: "vertex-handle", iconSize: [16, 16] }),
         title: "Stützpunkt verschieben",
       }).addTo(sketch);
-      marker.on("drag", () => { move(position(marker.getLatLng().wrap())); redraw(); });
+      marker.on("drag", () => {
+        move(position(marker.getLatLng().wrap()));
+        redraw();
+        onDraftChange(true);
+      });
     }
     function line(points: Position[], closed = false) {
       points.slice(0, closed ? -1 : points.length).forEach((at, index) => handle(at, next => {
@@ -189,6 +193,7 @@ export function createMap(onSelect: (key: string) => void) {
     }
     if (drawing.positions.some(p => p[0] === next[0] && p[1] === next[1])) return;
     drawing.positions.push(next);
+    onDraftChange(true);
     highlightSnap(false);
     sketch.clearLayers();
     const points = drawing.positions.map(latLng);
@@ -231,7 +236,11 @@ export function createMap(onSelect: (key: string) => void) {
   finish.addEventListener("click", finishDrawing);
   byId("cancel-drawing", "button").addEventListener("click", stopDraw);
   byId("fit", "button").addEventListener("click", () => fit());
-  new ResizeObserver(() => map.invalidateSize({ debounceMoveend: true })).observe(node);
+  const resize = () => map.invalidateSize({ debounceMoveend: true });
+  new ResizeObserver(resize).observe(node);
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) requestAnimationFrame(resize);
+  });
 
   const search = byId("search", "form");
   const query = byId("place-query", "input");

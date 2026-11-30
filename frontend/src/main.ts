@@ -1,4 +1,3 @@
-import "./style.css";
 import speciesUrl from "../../Genus_species_global_tree_search_clean.csv?url";
 import excludedCsv from "../../excluded_plants.csv?raw";
 import biotopeCsv from "../../biotope_codes.csv?raw";
@@ -36,8 +35,8 @@ async function start() {
   if (!species.ok) throw new Error(`Artenliste konnte nicht geladen werden (HTTP ${species.status}).`);
   const catalogs = makeCatalogs(await species.text(), excludedCsv, biotopeCsv);
   installDatalists(catalogs);
-  const map = createMap(key => select(key, true));
   const dialog = byId("attribute-dialog", "dialog");
+  const unsavedWork = byId("unsaved-work", "div");
   const summary = byId("result-summary", "p");
   const downloads = byId("downloads", "fieldset");
   const exportMessage = byId("export-message", "p");
@@ -50,6 +49,8 @@ async function start() {
   let selected: string | undefined;
   let sequence = 0;
   let version = 0;
+  let exportedVersion = 0;
+  let mapDraft = false;
   let exporting = false;
   let checked: ReturnType<typeof validate>;
   let originalExcel: { file: File; version: number } | undefined;
@@ -60,6 +61,26 @@ async function start() {
   const zipGeoJson = byId("zip-geojson", "input");
   const zipExcel = byId("zip-excel", "input");
   const zipButton = downloads.querySelector<HTMLButtonElement>("[data-export=zip]")!;
+  const map = createMap(key => select(key, true), dirty => {
+    mapDraft = dirty;
+    syncLeaveWarning();
+  });
+  dialog.addEventListener("close", syncLeaveWarning);
+
+  function warnBeforeLeaving(event: BeforeUnloadEvent) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+
+  function syncLeaveWarning() {
+    const warn = mapDraft || dialog.open || (editable.length > 0 && version !== exportedVersion);
+    if (unsavedWork.hidden === !warn) return;
+    unsavedWork.hidden = !warn;
+    // Firefox can restore clean pages from its back/forward cache only without this listener.
+    if (warn) window.addEventListener("beforeunload", warnBeforeLeaving);
+    else window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }
+
   function bindRow(candidate: Candidate): WorkspaceRow {
     return { ...candidate, row: `standort-${++sequence}` };
   }
@@ -191,6 +212,7 @@ async function start() {
 
   function update(changed = true, force = false, retain?: string) {
     if (changed) version++;
+    syncLeaveWarning();
     const result = editable.length ? validate(editable, catalogs) : { features: [], issues: [] };
     checked = { ...result, issues: [...sourceErrors, ...result.issues] };
     const errors = checked.issues.filter(issue => !issue.warning && !issue.incompletePhases).length;
@@ -221,6 +243,7 @@ async function start() {
           update(true, false, item.row);
           table.reveal(item.row);
         });
+        syncLeaveWarning();
       });
     });
   }
@@ -327,7 +350,7 @@ async function start() {
     }
     if (revision !== uploadRevision) return;
     submit.disabled = false;
-    if (version !== currentVersion) {
+    if (version !== currentVersion || mapDraft || dialog.open) {
       uploadStatus.textContent = "Die Arbeitsliste wurde inzwischen geändert. Bitte starten Sie den Import erneut.";
       return;
     }
@@ -360,9 +383,14 @@ async function start() {
       downloads.disabled = true;
       exportMessage.textContent = "Export wird erstellt …";
       try {
-        exportMessage.textContent = await exportResult(format, checked.features, checked.issues,
+        const result = await exportResult(format, checked.features, checked.issues,
           { geojson: zipGeoJson.checked, excel: zipExcel.checked }, () => version === snapshot,
           originalExcel?.version === snapshot ? originalExcel.file : undefined);
+        exportMessage.textContent = result.message;
+        if (result.backup && version === snapshot) {
+          exportedVersion = snapshot;
+          syncLeaveWarning();
+        }
       } catch (error) {
         exportMessage.textContent = `Export fehlgeschlagen: ${errorText(error)}`;
       } finally {
