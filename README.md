@@ -45,7 +45,7 @@ cols:
 nkk_objectnumber(int max 5, leading 0s)  
 grant_number (int 0 to 99999999)  
 intervention_ident (B2;B3EB;B4)  
-report_date (date)  
+start_intervention (date)  
 species (any value, excel obtains color flag in case exact equal to validation_value, excluded_plants)  
 diameter (int 1 to 999)  
 planting_year (int 1900 to 2999)  
