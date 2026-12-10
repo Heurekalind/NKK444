@@ -4,7 +4,6 @@
 ### Einmalige Eingaben:
 - grant_number (int 0 to 99999999)
 - intervention_ident (B2;B3EB;B4;A3;B3H;C1;C2;C;C4;C5;D2)
-- start_intervention (date)
 	 
 ### Wiederholte Eingaben Neupflanzung(B2;B3EB) : 
 - species (Eingabevorschläge aus Genus_species_global_tree_search_clean.csv)
@@ -22,10 +21,11 @@
 - area_size ( int  > 0)
 - biotope_code (from biotope_codes.csv)
 - nkk_objectnumber (int max 5, add leading 0)
-- phase ( Vor Maßnahmenumsetzung, Nach Maßnahmenumsetzung, Prognosezeitpunkt)
+- phase ( IST-Start, IST-Ende, SOLL_)
+- report_date (year pertaining phase)
 	 
 ### Automatische Ergänzungen alle Maßnahmen:
-- merge_id (string, "grant_number"_ "intervention_ident" _ "start_intervention"_ "nkk_objectnumber")
+- merge_id (string, "grant_number"_ "intervention_ident" _ "phase"_ "report_date" "nkk_objectnumber")
 - timestamp (current date)
 - geometry_number (consecutive numbering if added geometries)
 
