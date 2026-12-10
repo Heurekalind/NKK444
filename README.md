@@ -28,8 +28,6 @@ OpenStreetMap ist beim Start aktiv. Als Alternative kann im Tool [Esri World Ima
 - All referenced error codes are marked bold and can be found in the chapter *Error handling/outputs*
 
 **General notes:**
-- I see a submission based on a database query carried out by local authorities as problematic, as there are differences in biotope type codes and classifications across the various federal states.
-Wherever possible, the submission of biotope type codes that do not comply with "BKompV Anlage 2"  should be avoided.  
 - The BfN requests ETRS89 / UTM Zone 32N (EPSG: 25832)  
 - The MD files containing the user information are currently based solely on the Excel upload and not up to date. I would like to take a look at the new validation tool first before adding or amending the descriptions accordingly.  
 
@@ -44,13 +42,12 @@ This template is intended solely for recording point data, most of which is ente
 cols:
 nkk_objectnumber(int max 5, leading 0s)  
 grant_number (int 0 to 99999999)  
-intervention_ident (B2;B3EB;B4)  
-start_intervention (date)  
+intervention_ident (B2;B3EB;B4)
 species (any value, excel obtains color flag in case exact equal to validation_value, excluded_plants)  
 diameter (int 1 to 999)  
 planting_year (int 1900 to 2999)  
 plant_age (0 to 50)  
-latitude (float -90 to 90)  
+latitude (float -90 to 90)
 longitude (float -180 to 180)  
 
 **Second sheet**
@@ -62,47 +59,43 @@ I belive it to be preferable for local authorities if direct input were the prim
 The project area might be subdivided into sub-areas with different biotope codes and grades as the project is implemented.
 A merging of multiple subareas with different codes and grades is also possible.
 As the manual input of subareas in excel is cumbersome and it is now limited to six subarea entries.  
-For the comparison of biotope grades, a weighted average is calculated for the sub-areas in the Excel file.  
 The administrative documentation of measures requires the submission of three time points, which in turn requires three separate templates.  
 
 #### a) NKK444_poly_data_template_pre.xlsx
 nkk_objectnumber(int max 5, leading 0s)   
 grant_number (int 0 to 99999999)  
 intervention_ident (A3;B3H;C1;C2;C;C4;C5;D2)  
-start_intervention (int 2017 to 2070)  
 report_date_pre (date)  
 area_size_pre1 to 6 ( int 1 to 99999999999999)    
 biotope_code_pre1 to 6 = lookup(validation_values, biotope_codes)  
 biotope_grade_pre1 to 6 = lookup(validation_values, biotope_grades according to biotope_code_pre)    
 mean_calculation  
 mean_grade_pre ( rounded, weighted mean biotope grades for comaprison)  
-merge_id (string, "grant_number"_ "intervention_ident" _ "start_intervention"_ "nkk_objectnumber")   
+merge_id (string, "grant_number"_ "intervention_ident" _ "phase"_ "report_date" "nkk_objectnumber")   
 
 #### b) NKK444_poly_data_template_post.xlsx
 nkk_objectnumber(int max 5, leading 0s)   
 grant_number (int 0 to 99999999)  
 intervention_ident (A3;B3H;C1;C2;C;C4;C5;D2)  
-start_intervention (int 2017 to 2070)  
 report_date_post (date)  
 area_size_post1 to 6 ( int 1 to 99999999999999)  
 biotope_code_post1 to 6 = lookup(validation_values, biotope_codes)  
 biotope_grade_post1 to 6 = lookup(validation_values, biotope_grades according to biotope_code_post)  
 mean_calculation  
 mean_grade_post ( rounded, weighted mean biotope grades for comaprison)  
-merge_id (string, "grant_number"_ "intervention_ident" _ "start_intervention"_ "nkk_objectnumber")   
+merge_id (string, "grant_number"_ "intervention_ident" _ "phase"_ "report_date" "nkk_objectnumber")   
 
 #### c) NKK444_poly_data_template_prog.xlsx
 nkk_objectnumber(int max 5, leading 0s)  
 grant_number (int 0 to 99999999)  
 intervention_ident (A3;B3H;C1;C2;C;C4;C5;D2)  
-start_intervention (int 2017 to 2070)  
 report_date_prog (date, autofill 2045-12-31)  
 area_size_prog1 to 6 ( int 1 to 99999999999999)  
 biotope_code_prog1 to 6 = lookup(validation_values, biotope_codes)  
 biotope_grade_prog1 to 6 = lookup(validation_values, biotope_grades according to biotope_code_prog)  
 mean_calculation   
 mean_grade_prog ( rounded, weighted mean biotope grades for comaprison)   
-merge_id (string, "grant_number"_ "intervention_ident" _ "start_intervention"_ "nkk_objectnumber")      
+merge_id (string, "grant_number"_ "intervention_ident" _ "phase"_ "report_date" "nkk_objectnumber")      
 
 **Second sheet**
 validation_values contains biotope_codes and biotope_grades
@@ -125,12 +118,9 @@ All uploads should be checkt for:
 - Check valid long lat columns, display on map
   
 ### 2) NKK444_poly_data_templates
-- Three files must be submitted one for each date.
+- Three files must be submitted one for each phase.
 - Number of actual geometries must match the number_subareas column within each file.
 - The number of subareas 1 to 6 as well as biotope_code 1 to 6 need to match the entry in number_subareas  
-- The grades / mean grades need follow  
-	- grade_pre < mean_grade_post  
-	- mean_grade_post < mean_grade_prog
  - Display polygons on map for visual verification 
 
 # Part 2. Direct input
@@ -143,76 +133,87 @@ All uploads should be checkt for:
   as they need to carry out additional checks before the data can be provided to the BfN (via ODP?)
 - All the inputs listed are compulsory
 - All frontend inputdescriptions and column names should be in german and in accordance with the excel templates
+- All input fields should have an ‘Info I’ icon containing an explanation of the required input. (
 
-## Point Data Inputs and logic - Direct Input 
+## Input logic
+Note:  
+Consideration is being given to collecting the ‘nkk_objectnumber’ field via the section of **Automatic additions to all measures**,   
+in accordance with the BfN’s requirements.  
+Cite BfN collection process:   
+"Die fortlaufende Objektnummer jeder Fläche bzw. jedes Punktes ist durch vorangestellte Nullen auf fünf Stellen aufzufüllen.  
+Die erste Fläche bzw. der erste Punkt ist somit mit der Nummer „00001“, die nächste mit der Nummer „00002“ etc. zu versehen.   
+Jede Nummer darf somit über alle im Rahmen einer Förderung bereitzustellenden Daten nur einmal vergeben werden.  
+Bei der Erstellung eines neuen Datensatzes ist die Vergabe der Objektnummer daher Zeitraumübergreifend mit der nächsten fortlaufenden Nummer fortzusetzen."
 
-- nkk_objectnumber(int max 5, leading 0s)  
-- grant_number (int 0 to 99999999)  
-- intervention_ident (B2;B3EB;B4) 
-- report_date (date)
-- start_intervention (year of intervention start forms part of the merge_id)
 
+### One-off entries:
+- grant_number (int 0 to 99999999)
+- intervention_ident (B2;B3EB;B4;A3;B3H;C1;C2;C;C4;C5;D2)
+
+  
+### Repeated entries point (B2;B3EB): 
+- species (Eingabevorschläge aus Genus_species_global_tree_search_clean.csv)
+- diameter (int 1 to 999)
+- planting_year (int 1900 to 2999)
+- plant_age (0 to 50)
+- nkk_objectnumber (int max 5, add leading 0)
+
+### Repeated entries point (B4):
+- species (Eingabevorschläge aus Genus_species_global_tree_search_clean.csv)
+- diameter (int 1 to 999)
+- nkk_objectnumber (int max 5, add leading 0)
+	 
+### Repeated entries polygon (A3;B3H;C1;C2;C;C4;C5;D2):
+- area_size ( int  > 0)
+- biotope_code (from biotope_codes.csv)
+- nkk_objectnumber (int max 5, add leading 0)
+- phase ( IST-Start, IST-Ende, SOLL_)
+- report_date (year pertaining phase)
+	 
+### Automatic additions to all measures:
+- merge_id (string, "grant_number"_ "intervention_ident" _ "phase"_ "report_date" "nkk_objectnumber")
+- timestamp (current date)
+- geometry_number (consecutive numbering if added geometries)
+
+### Automatic additions polygon (A3;B3H;C1;C2;C;C4;C5;D2):
+- biotope_grade (from biotope_codes.csv)
+
+
+## Validation direct Inputs
+
+### Point
 - species
 Must match at least one entry in Genus_species_global_tree_search_clean.csv (∃)  
 if FALSE → **Error_a**  
 if TRUE → continue
 
 If intervention_ident == B2;B3EB then ensure species must not match any entry in excluded_plants.csv (∄)  
-if TRUE  → **Error_b** (ForbiddenMatch)  
+if TRUE  → **Error_b** (ForbiddenMatch) 
 if FALSE  → pass
 (if intervention_ident == B4 → pass)
 
-- diameter (int 1 to 999)  
-- planting_year (int 1900 to 2999) 
-- plant_age (0 to 50)  
-- latitude (float -90 to 90)  
-- longitude (float -180 to 180)  
+### Validation 
+- There must be at least one polygon submitted per report_date
 
-## Polydata Inputs and logic - Direct Input 
-- nkk_objectnumber(string max 5 with leading 0s)  
-- grant_number (int 0 to 99999999)  
-- intervention_ident (A3;B3H;C1;C2;C;C4;C5;D2)
-- start_intervention (year of intervention start forms part of the merge_id)
+## Outputs
 
-- report_date_pre (date)
-- report_date_post (date)
-- report_date_prog (date, autofill 2045-12-31)
-
-Area/s in sqm
-Area _size_pre can split or merge during intervention into/ or from x sub-areas
-- area_size_pre ( int 1 to 99999999999999) 
-- area_size_post ( int 1 to 99999999999999)
-- area_size_prog ( int 1 to 99999999999999)
+- All uploaded items with the same *grant_number* should be consolidated into one excel for export
+- Geojson aggregation?
 
 
-- biotope_code (for each area/subareas)
-- biotope_grade = lookup(biotope_codes.csv)
-
-In case the original area splits or merges during intervention the weighted mean of the biotope grades, for the subareas is to be calculated.  
-grade_mean = sum(grade_i * subarea_i) / sum(subarea_i) 
-
-The grades / mean grades need to follow 
-- grade_pre < mean_grade_post
-- mean_grade_post < mean_grade_prog
-
-- merge_id (string, "grant_number"_"intervention_ident"_"start_intervention"_"nkk_objectnumber") 
-Does not identify subareas.
-
-## Outputs/ Generated Email
+### Outputs/ Generated Email
 
 The generated Email should contain:
 1. Email Text *nkk_email_template.md*
 2. Generated/ validated Geojson  
 3a) Validated Excel Template  
-3b) In case of direct input a table of *merge_id* +
-- (if possible) validated items, either:
-	- *species*
-	- *area_size, biotope_codes, biotope_grades* including *pre,post,prog* and *subareas*
-  
-File naming convention for attachments:  
-"grant_number"_"intervention_ident"_"start_intervention"_"date".extension
+3b) In case of direct input:
+	Point: *grant_number*, *intervention_ident*, *report_date*, max *geometry_number*
 
-## Error handeling/outputs
+File naming convention for attachments:  
+"grant_number"_ "intervention_ident" _ "phase"_ "report_date" "nkk_objectnumber".extension
+
+### Error handeling/outputs
 
 - Error_a) Print the entry and note *" Bitte geben Sie den Gattungs und Artnamen nach den Bestimmungen aus der Dokumentation ein. Achten Sie auch auf Tippfehler."*
 - Error_b) Print the entry and note *"Die Liste nicht förderbarer Gehölze schließt die folgenden Einreichungen für die Maßnahmen B2 und B3EB aus:* **species ForbiddenMatch**.
