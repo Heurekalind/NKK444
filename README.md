@@ -157,11 +157,13 @@ Bei der Erstellung eines neuen Datensatzes ist die Vergabe der Objektnummer dahe
 - planting_year (int 1900 to 2999)
 - plant_age (0 to 50)
 - nkk_objectnumber (int max 5, add leading 0)
+- report_date (year)
 
 ### Repeated entries point (B4):
 - species (Eingabevorschläge aus Genus_species_global_tree_search_clean.csv)
 - diameter (int 1 to 999)
 - nkk_objectnumber (int max 5, add leading 0)
+- report_date (year)
 	 
 ### Repeated entries polygon (A3;B3H;C1;C2;C;C4;C5;D2):
 - area_size ( int  > 0)
