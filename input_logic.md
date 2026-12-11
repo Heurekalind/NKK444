@@ -1,5 +1,13 @@
 ## Eingabe Logiken
 
+Note:
+Consideration is being given to collecting the ‘nkk_objectnumber’ field via the section of Automatic additions to all measures,
+in accordance with the BfN’s requirements.
+Cite BfN collection process:
+"Die fortlaufende Objektnummer jeder Fläche bzw. jedes Punktes ist durch vorangestellte Nullen auf fünf Stellen aufzufüllen.
+Die erste Fläche bzw. der erste Punkt ist somit mit der Nummer „00001“, die nächste mit der Nummer „00002“ etc. zu versehen.
+Jede Nummer darf somit über alle im Rahmen einer Förderung bereitzustellenden Daten nur einmal vergeben werden.
+Bei der Erstellung eines neuen Datensatzes ist die Vergabe der Objektnummer daher Zeitraumübergreifend mit der nächsten fortlaufenden Nummer fortzusetzen."
 
 ### Einmalige Eingaben:
 - grant_number (int 0 to 99999999)
