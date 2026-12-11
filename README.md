@@ -33,8 +33,9 @@ OpenStreetMap ist beim Start aktiv. Als Alternative kann im Tool [Esri World Ima
 
 # Part 1. Excel/Geojson upload
 
-## Description of Excel Templates
+## Description of Excel Templates and handling requirements
 The machine-readable column names are hidden in row six; row seven contains descriptive column names in german that should be used for error handeling.
+The timestamp(YYYYMMDD) for the file naming convention would need to be added at some point as there is no column within the excel files.
 
 ### 1) NKK444_point_data_template.xlsx
 This template is intended solely for recording point data, most of which is entered manually by users.
@@ -48,7 +49,9 @@ diameter (int 1 to 999)
 planting_year (int 1900 to 2999)  
 plant_age (0 to 50)  
 latitude (float -90 to 90)
-longitude (float -180 to 180)  
+longitude (float -180 to 180)
+merge_id (string, "grant_number"_ "intervention_ident" _ "report_date" "nkk_objectnumber") - phase is added in excel  
+
 
 **Second sheet**
 validation_values contains list of excluded_plants for flags in excel
@@ -71,19 +74,19 @@ biotope_code_pre1 to 6 = lookup(validation_values, biotope_codes)
 biotope_grade_pre1 to 6 = lookup(validation_values, biotope_grades according to biotope_code_pre)    
 mean_calculation  
 mean_grade_pre ( rounded, weighted mean biotope grades for comaprison)  
-merge_id (string, "grant_number"_ "intervention_ident" _ "phase"_ "report_date" "nkk_objectnumber")   
+merge_id (string, "grant_number"_ "intervention_ident" _ "report_date" "nkk_objectnumber") - phase is added in excel  
 
 #### b) NKK444_poly_data_template_post.xlsx
 nkk_objectnumber(int max 5, leading 0s)   
 grant_number (int 0 to 99999999)  
 intervention_ident (A3;B3H;C1;C2;C;C4;C5;D2)  
-report_date_post (date)  
+report_date_post (2045)  
 area_size_post1 to 6 ( int 1 to 99999999999999)  
 biotope_code_post1 to 6 = lookup(validation_values, biotope_codes)  
 biotope_grade_post1 to 6 = lookup(validation_values, biotope_grades according to biotope_code_post)  
 mean_calculation  
 mean_grade_post ( rounded, weighted mean biotope grades for comaprison)  
-merge_id (string, "grant_number"_ "intervention_ident" _ "phase"_ "report_date" "nkk_objectnumber")   
+merge_id (string, "grant_number"_ "intervention_ident" _ "report_date" "nkk_objectnumber") - phase is added in excel  
 
 #### c) NKK444_poly_data_template_prog.xlsx
 nkk_objectnumber(int max 5, leading 0s)  
@@ -95,7 +98,7 @@ biotope_code_prog1 to 6 = lookup(validation_values, biotope_codes)
 biotope_grade_prog1 to 6 = lookup(validation_values, biotope_grades according to biotope_code_prog)  
 mean_calculation   
 mean_grade_prog ( rounded, weighted mean biotope grades for comaprison)   
-merge_id (string, "grant_number"_ "intervention_ident" _ "phase"_ "report_date" "nkk_objectnumber")      
+merge_id (string, "grant_number"_ "intervention_ident" _ "report_date" "nkk_objectnumber") - phase is added in excel       
 
 **Second sheet**
 validation_values contains biotope_codes and biotope_grades
@@ -174,7 +177,7 @@ Bei der Erstellung eines neuen Datensatzes ist die Vergabe der Objektnummer dahe
 	 
 ### Automatic additions to all measures:
 - merge_id (string, "grant_number"_ "intervention_ident" _ "phase"_ "report_date" "nkk_objectnumber")
-- timestamp (current date)
+- timestamp (YYYYMMDD)
 - geometry_number (consecutive numbering if added geometries)
 
 ### Automatic additions polygon (A3;B3H;C1;C2;C;C4;C5;D2):
@@ -213,7 +216,7 @@ The generated Email should contain:
 	Point: *grant_number*, *intervention_ident*, *report_date*, max *geometry_number*
 
 File naming convention for attachments:  
-"grant_number"_ "intervention_ident" _ "phase"_ "report_date" "nkk_objectnumber".extension
+*merge_id*_*timestamp*.extension
 
 ### Error handeling/outputs
 
