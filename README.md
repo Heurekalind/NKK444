@@ -139,15 +139,6 @@ All uploads should be checkt for:
 - All input fields should have an ‘Info I’ icon containing an explanation of the required input. (
 
 ## Input logic
-Note:  
-Consideration is being given to collecting the ‘nkk_objectnumber’ field via the section of **Automatic additions to all measures**,   
-in accordance with the BfN’s requirements.  
-Cite BfN collection process:   
-"Die fortlaufende Objektnummer jeder Fläche bzw. jedes Punktes ist durch vorangestellte Nullen auf fünf Stellen aufzufüllen.  
-Die erste Fläche bzw. der erste Punkt ist somit mit der Nummer „00001“, die nächste mit der Nummer „00002“ etc. zu versehen.   
-Jede Nummer darf somit über alle im Rahmen einer Förderung bereitzustellenden Daten nur einmal vergeben werden.  
-Bei der Erstellung eines neuen Datensatzes ist die Vergabe der Objektnummer daher Zeitraumübergreifend mit der nächsten fortlaufenden Nummer fortzusetzen."
-
 
 ### One-off entries:
 - grant_number (int 0 to 99999999)
@@ -159,29 +150,27 @@ Bei der Erstellung eines neuen Datensatzes ist die Vergabe der Objektnummer dahe
 - diameter (int 1 to 999)
 - planting_year (int 1900 to 2999)
 - plant_age (0 to 50)
-- nkk_objectnumber (int max 5, add leading 0)
 - report_date (year)
 
 ### Repeated entries point (B4):
 - species (Eingabevorschläge aus Genus_species_global_tree_search_clean.csv)
 - diameter (int 1 to 999)
-- nkk_objectnumber (int max 5, add leading 0)
 - report_date (year)
 	 
 ### Repeated entries polygon (A3;B3H;C1;C2;C;C4;C5;D2):
 - area_size ( int  > 0)
 - biotope_code (from biotope_codes.csv)
-- nkk_objectnumber (int max 5, add leading 0)
 - phase ( IST-Start, IST-Ende, SOLL_)
-- report_date (year pertaining phase)
+- report_date (YYYY) if phase = IST-Start or IST-Ende
 	 
 ### Automatic additions to all measures:
+- nkk_objectnumber (int max 5, add leading 0)
 - merge_id (string, "grant_number"_ "intervention_ident" _ "phase"_ "report_date" "nkk_objectnumber")
 - timestamp (YYYYMMDD)
-- geometry_number (consecutive numbering if added geometries)
 
 ### Automatic additions polygon (A3;B3H;C1;C2;C;C4;C5;D2):
 - biotope_grade (from biotope_codes.csv)
+- report_date (2045) if phase = SOLL_
 
 
 ## Validation direct Inputs
@@ -215,7 +204,7 @@ The generated Email should contain:
 3b) In case of direct input:
 	Point: *grant_number*, *intervention_ident*, *report_date*, max *geometry_number*
 
-File naming convention for attachments:  
+**File naming convention for attachments:**
 *merge_id*_*timestamp*.extension
 
 ### Error handeling/outputs
