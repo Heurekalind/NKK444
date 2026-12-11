@@ -136,7 +136,7 @@ All uploads should be checkt for:
   as they need to carry out additional checks before the data can be provided to the BfN (via ODP?)
 - All the inputs listed are compulsory
 - All frontend inputdescriptions and column names should be in german and in accordance with the excel templates
-- All input fields should have an ‘Info I’ icon containing an explanation of the required input. (
+- All input fields should have an ‘Info I’ icon containing an explanation of the required input. (input_desctription.csv)
 
 ## Input logic
 
