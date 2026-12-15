@@ -1,9 +1,9 @@
 import { objectNumber } from "./imports.ts";
-import { isRecord, mergeId, phaseLabels, phases } from "./model.ts";
+import { isRecord, mergeId, phaseLabels, phases, referenceGrade, timestampNow } from "./model.ts";
 import { attributeValue } from "./workbook.ts";
-import type { Candidate, Geometry, Identity, Phase } from "./model.ts";
+import type { Candidate, Catalogs, Geometry, Identity, Phase } from "./model.ts";
 
-export type MapRow = { key: string; geometry: Geometry; color: keyof typeof phaseLabels | "point" | "unknown"; label: string };
+export type MapRow = { key: string; geometry: Geometry; color: keyof typeof phaseLabels | "point" | "unknown" | "other"; label: string };
 export type WorkspaceRow = Candidate & { row: string };
 export const geometryLabels = { Point: "Punkt", LineString: "Linie", MultiLineString: "Mehrfachlinie", Polygon: "Fläche", MultiPolygon: "Mehrfachfläche" };
 const identity = ["grant_number", "nkk_objectnumber", "intervention_ident", "start_intervention"] as const;
@@ -27,25 +27,36 @@ export function geometryType(row: Candidate) {
 export const stringCell = (value: unknown) => typeof value === "number" && Number.isFinite(value) || typeof value === "string" ? String(value) : "";
 export const isPhase = (value: unknown): value is Phase => phases.some(phase => value === phase);
 
-export function changeAttribute(row: WorkspaceRow, key: string, value: string) {
+/** Rebuilds the derived identifier; it is dropped while any part is missing. */
+export function deriveMergeId(properties: Record<string, unknown>) {
+  if (identity.every(name => stringCell(properties[name]) !== "")) {
+    properties.merge_id = mergeId({
+      grant_number: Number(properties.grant_number),
+      nkk_objectnumber: String(properties.nkk_objectnumber),
+      intervention_ident: String(properties.intervention_ident),
+      start_intervention: Number(properties.start_intervention),
+    } satisfies Identity);
+  } else delete properties.merge_id;
+}
+
+/** Sets one attribute and the automatic fields that depend on it (identifier, biotope value, timestamp). */
+export function changeAttribute(row: Candidate, key: string, value: string, catalogs?: Catalogs) {
   const properties = { ...rowProperties(row) };
   if (!value.trim()) delete properties[key];
   else properties[key] = key === "nkk_objectnumber" ? objectNumber(value) : attributeValue(key, value);
-  if (isIdentity(key)) {
-    if (identity.every(name => stringCell(properties[name]) !== "")) {
-      properties.merge_id = mergeId({
-        grant_number: Number(properties.grant_number),
-        nkk_objectnumber: String(properties.nkk_objectnumber),
-        intervention_ident: String(properties.intervention_ident),
-        start_intervention: Number(properties.start_intervention),
-      } satisfies Identity);
-    } else delete properties.merge_id;
+  if (isIdentity(key)) deriveMergeId(properties);
+  if (key === "biotope_code" && catalogs) {
+    const grade = referenceGrade(catalogs, properties.biotope_code);
+    if (grade === undefined) delete properties.biotope_grade;
+    else properties.biotope_grade = grade;
   }
+  if (key !== "timestamp") properties.timestamp = timestampNow();
   row.data = { type: "Feature", ...(isRecord(row.data) ? row.data : {}), properties };
 }
 
-export function changeGeometry(row: WorkspaceRow, geometry: Geometry) {
-  row.data = { type: "Feature", properties: rowProperties(row), ...(isRecord(row.data) ? row.data : {}), geometry };
+export function changeGeometry(row: Candidate, geometry: Geometry) {
+  const properties = { ...rowProperties(row), timestamp: timestampNow() };
+  row.data = { type: "Feature", ...(isRecord(row.data) ? row.data : {}), properties, geometry };
 }
 
 export function attributeMatch(row: Candidate, key: string, comparison: string, criterion: string) {
@@ -67,4 +78,3 @@ export function removeObsoleteFields(row: WorkspaceRow, allowed: string[]) {
   const feature = Object.fromEntries(Object.entries(original).filter(([key]) => structuralKeys.has(key)));
   row.data = { ...feature, type: "Feature", properties };
 }
-

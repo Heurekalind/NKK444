@@ -5,7 +5,7 @@ import type { Geometry, Position } from "./model.ts";
 import type { MapRow } from "./records.ts";
 
 export type DrawType = "Point" | "Polygon" | "LineString";
-const colors = { pre: "#9b4717", post: "#007861", prog: "#6347bb", point: "#184eb5", unknown: "#566366" };
+const colors = { pre: "#9b4717", post: "#007861", prog: "#6347bb", point: "#184eb5", unknown: "#566366", other: "#8a9894" };
 const germany: L.LatLngExpression = [51.16, 10.45];
 const polygonSnapPixels = 16;
 const position = (latlng: L.LatLng): Position => [Number(latlng.lng.toFixed(7)), Number(latlng.lat.toFixed(7))];
@@ -75,10 +75,11 @@ export function createMap(onSelect: (key: string) => void, onDraftChange: (dirty
     byKey.clear();
     for (const row of rows) {
       const active = row.key === selected;
+      const muted = row.color === "other" && !active;
       const color = active ? "#ec8c00" : colors[row.color];
       const layer = L.geoJSON(row.geometry, {
-        style: { color, weight: active ? 5 : 3, fillOpacity: active ? 0.26 : 0.15, bubblingMouseEvents: false },
-        pointToLayer: (_, ll) => L.circleMarker(ll, { color, radius: active ? 10 : 7, fillOpacity: 0.75, bubblingMouseEvents: false }),
+        style: { color, weight: active ? 5 : muted ? 2 : 3, opacity: muted ? 0.7 : 1, fillOpacity: active ? 0.26 : muted ? 0.06 : 0.15, bubblingMouseEvents: false },
+        pointToLayer: (_, ll) => L.circleMarker(ll, { color, radius: active ? 10 : muted ? 5 : 7, fillOpacity: muted ? 0.35 : 0.75, bubblingMouseEvents: false }),
       }).bindTooltip(element("span", row.label));
       layer.on("click", (event: L.LeafletMouseEvent) => {
         if (drawing) addPosition(event.latlng, event.containerPoint);

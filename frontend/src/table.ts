@@ -1,17 +1,17 @@
-import { phaseLabels } from "./model.ts";
-import { geometryLabels, geometryType, isPhase, rowProperties, stringCell } from "./records.ts";
-import { button, element } from "./ui.ts";
+import { rowDescription, rowTitle } from "./measures.ts";
+import { geometryType } from "./records.ts";
+import { button, element, icon } from "./ui.ts";
 import type { Issue } from "./model.ts";
 import type { WorkspaceRow } from "./records.ts";
 
 const pageSize = 30;
 export function createTable(root: HTMLElement, actions: {
-  select: (key: string) => void; zoom: (key: string) => void;
+  select: (key: string) => void; zoom: (key: string) => void; remove: (key: string) => void;
 }) {
   const table = element("table");
   const head = element("thead");
   const header = element("tr");
-  for (const name of ["Standort", "Prüfung", "Karte"]) {
+  for (const name of ["Standort", "Status"]) {
     const label = element("th", name);
     label.scope = "col";
     header.append(label);
@@ -19,18 +19,20 @@ export function createTable(root: HTMLElement, actions: {
   const body = element("tbody");
   head.append(header);
   table.append(head, body);
-  const footer = element("div", "", "table-page button-row");
+  const footer = element("div", "", "table-page");
   const previous = button("Zurück", () => { page--; draw(); });
   const next = button("Weiter", () => { page++; draw(); });
   const counter = element("span");
   footer.append(previous, counter, next);
-  root.append(table, footer);
+  root.append(table);
+  root.after(footer);
   let listed: WorkspaceRow[] = [];
   let selected: string | undefined;
   let page = 0;
+  let empty = "";
   let diagnostics = new Map<string, Issue[]>();
-  type View = { row: WorkspaceRow; node: HTMLTableRowElement; status: HTMLTableCellElement;
-    description: HTMLElement; select: HTMLButtonElement; zoom: HTMLButtonElement };
+  type View = { row: WorkspaceRow; node: HTMLTableRowElement; badge: HTMLElement;
+    description: HTMLElement; select: HTMLButtonElement; zoom: HTMLButtonElement; remove: HTMLButtonElement };
   const displayed = new Map<string, View>();
 
   function decorate() {
@@ -39,21 +41,19 @@ export function createTable(root: HTMLElement, actions: {
       const errors = issues.filter(issue => !issue.warning && !issue.incompletePhases).length;
       const warnings = issues.filter(issue => issue.warning).length;
       const pending = issues.some(issue => issue.incompletePhases);
-      const properties = rowProperties(view.row);
-      const type = geometryType(view.row);
-      const title = stringCell(properties.merge_id) || view.row.source;
+      const title = rowTitle(view.row);
       view.select.textContent = title;
-      view.zoom.setAttribute("aria-label", `Auf ${title} zoomen`);
-      view.description.textContent = [type ? geometryLabels[type] : "Keine gültige Geometrie",
-        isPhase(properties.phase) ? `${phaseLabels[properties.phase]} · Teilfläche ${stringCell(properties.subarea_number) || "–"}` : stringCell(properties.species)]
-        .filter(Boolean).join(" · ");
+      view.select.title = title;
+      view.zoom.setAttribute("aria-label", `Karte auf ${title} zoomen`);
+      view.remove.setAttribute("aria-label", `${title} löschen`);
+      view.description.textContent = geometryType(view.row) ? rowDescription(view.row) : "Lage fehlt – bitte neu zeichnen";
+      view.description.title = view.description.textContent;
       view.node.classList.toggle("selected-row", selected === id);
       view.node.classList.toggle("invalid-row", errors > 0);
       view.select.setAttribute("aria-pressed", String(selected === id));
-      view.status.textContent = errors ? `${errors} Fehler` : pending ? "Phasen fehlen" :
+      view.badge.textContent = errors ? `${errors} Fehler` : pending ? "Phasen fehlen" :
         warnings ? `${warnings} ${warnings === 1 ? "Hinweis" : "Hinweise"}` : "Gültig";
-      view.status.classList.toggle("error-text", errors > 0);
-      view.status.classList.toggle("warning-text", !errors && (pending || warnings > 0));
+      view.badge.className = `badge ${errors ? "badge-error" : pending || warnings ? "badge-warning" : "badge-ok"}`;
       view.zoom.disabled = issues.some(issue => issue.field === "geometry" && !issue.warning);
     }
   }
@@ -63,32 +63,40 @@ export function createTable(root: HTMLElement, actions: {
     body.replaceChildren();
     if (!listed.length) {
       const row = element("tr");
-      const empty = element("td", "Keine Standorte sichtbar. Zeichnen Sie auf der Karte oder laden Sie eine Datei.");
-      empty.colSpan = 3;
-      row.append(empty);
+      const cell = element("td", empty, "empty-cell");
+      cell.colSpan = 2;
+      row.append(cell);
       body.append(row);
     }
     for (const row of listed.slice(page * pageSize, (page + 1) * pageSize)) {
       const node = element("tr");
       const select = button(row.source, () => actions.select(row.row), "row-select");
       select.setAttribute("aria-controls", "location-details");
-      const zoom = button("⌕", () => actions.zoom(row.row), "zoom-feature");
-      zoom.title = "Auf Standort zoomen";
+      const zoom = button("", () => actions.zoom(row.row), "icon-button");
+      zoom.append(icon("zoom"));
+      zoom.title = "Auf der Karte zeigen";
+      const remove = button("", () => actions.remove(row.row), "icon-button danger");
+      remove.append(icon("trash"));
+      remove.title = "Löschen";
       const name = element("td");
       const description = element("small", "", "row-description");
       name.append(select, description);
       const status = element("td", "", "row-status");
-      const map = element("td");
-      map.append(zoom);
-      node.append(name, status, map);
+      const badge = element("span", "", "badge");
+      const tools = element("div", "", "row-actions");
+      tools.append(zoom, remove);
+      status.append(badge, tools);
+      node.append(name, status);
       node.addEventListener("click", event => {
         if (!(event.target instanceof HTMLButtonElement)) actions.select(row.row);
       });
-      displayed.set(row.row, { row, node, status, description, select, zoom });
+      displayed.set(row.row, { row, node, badge, description, select, zoom, remove });
       body.append(node);
     }
-    counter.textContent = listed.length
-      ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, listed.length)} von ${listed.length} Standorten` : "0 Standorte";
+    const paged = listed.length > pageSize;
+    counter.textContent = !listed.length ? "Keine Einträge" : paged
+      ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, listed.length)} von ${listed.length}` : `${listed.length} ${listed.length === 1 ? "Eintrag" : "Einträge"}`;
+    previous.hidden = next.hidden = !paged;
     previous.disabled = page === 0;
     next.disabled = (page + 1) * pageSize >= listed.length;
     decorate();
@@ -96,10 +104,11 @@ export function createTable(root: HTMLElement, actions: {
 
   draw();
   return {
-    update(rows: WorkspaceRow[], issues: Issue[], active: string | undefined, force = false) {
-      const unchanged = rows.length === listed.length && rows.every((row, index) => row === listed[index]);
+    update(rows: WorkspaceRow[], issues: Issue[], active: string | undefined, force = false, emptyText = "") {
+      const unchanged = rows.length === listed.length && rows.every((row, index) => row === listed[index]) && emptyText === empty;
       listed = rows;
       selected = active;
+      empty = emptyText;
       diagnostics = new Map();
       for (const issue of issues) {
         if (!issue.row) continue;
