@@ -264,12 +264,12 @@ async function start() {
   upload.append(element("p", "Die Dateien bleiben im Browser. Geladene Dateien ersetzen die aktuelle Arbeitsliste."), formatLabel, uploadFields, submit, uploadStatus);
   byId("import-form", "div").append(upload);
   let uploadRevision = 0;
-  function addUploadField(id: string, label: string, type: "file" | "date", accept?: string) {
+  function addUploadField(id: string, label: string, type: "file" | "date" | "number", accept?: string) {
     const caption = element("label", label, "field full");
     const input = element("input");
     input.id = id;
     input.type = type;
-    input.required = true;
+    input.required = type !== "number";
     if (accept) input.accept = accept;
     caption.append(input);
     uploadFields.append(caption);
@@ -284,6 +284,7 @@ async function start() {
     if (format.value === "point") {
       addUploadField("point-file", "Ausgefüllte Punktvorlage (.xlsx)", "file", ".xlsx");
       addUploadField("point-date", "Berichtszeitpunkt für alle Zeilen dieser Datei", "date");
+      addUploadField("import-start", startLabel, "number");
       const template = element("a", "Aktuelle Punktvorlage herunterladen");
       template.href = pointTemplate;
       template.download = "NKK444_point_data_template.xlsx";
@@ -294,10 +295,12 @@ async function start() {
       addUploadField("nkk-file", "NKK444 GeoJSON-Datei", "file", ".geojson,.json");
     } else {
       for (const phase of phases) addUploadField(`geo-${phase}`, `${phaseLabels[phase]} (.geojson)`, "file", ".geojson,.json");
+      addUploadField("import-start", startLabel, "number");
       uploadFields.append(element("small", "Verwenden Sie je Phase die mit der Excel-Vorlage verknüpfte GIS-Datei, nicht die Excel-Datei allein."));
     }
     resetUpload();
   }
+  const startLabel = "Jahr Maßnahmenbeginn (nur nötig, wenn die Datei keine Spalte start_intervention enthält)";
   function fileAt(id: string): File {
     const file = byId(id, "input").files?.[0];
     if (!file) throw new Error("Bitte wählen Sie alle erforderlichen Dateien aus.");
@@ -334,14 +337,14 @@ async function start() {
         const date = mode === "point" ? byId("point-date", "input").value : "";
         const { readSheet } = await import("read-excel-file/browser");
         const rows = await readSheet(file, 1);
-        take(mode === "point" ? readPointRows(rows, date, file.name) : readWorkbookRows(rows, file.name));
+        take(mode === "point" ? readPointRows(rows, date, file.name, byId("import-start", "input").value) : readWorkbookRows(rows, file.name));
       } else if (mode === "canonical") {
         const file = fileAt("nkk-file");
         take(readCanonical(await jsonFrom(file), file.name));
       } else {
         const files = phases.map(phase => ({ phase, file: fileAt(`geo-${phase}`) }));
         for (const { phase, file } of files) {
-          try { take(readAreaPhase(await jsonFrom(file), phase, file.name, catalogs)); }
+          try { take(readAreaPhase(await jsonFrom(file), phase, file.name, catalogs, byId("import-start", "input").value)); }
           catch (error) { issues.push({ code: "Error_d", source: file.name, message: errorText(error) }); }
         }
       }

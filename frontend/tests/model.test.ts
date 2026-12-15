@@ -66,20 +66,28 @@ test("phases may split or merge but require known codes and strictly increasing 
   assert.match(check(pre, postA, postB)[0]!.message, /Fehlende Berichtsphasen/);
   assert.match(check(pre, postA, { ...postB, properties: { ...postB.properties, biotope_grade: 16 } } as Feature, prog)[0]!.message, /zulässige Werte/);
   assert.ok(check(pre, postA, postB, postB, prog).some(issue => issue.message.includes("doppelt")));
-  assert.ok(check(pre, postA, postB, area("prog", "44.03.02J", 18)).some(issue => issue.warning));
+  const ambiguous = { ...catalogs, biotopes: new Map([...catalogs.biotopes, ["99.99", [15, 18]]]) };
+  const twoGrades = validate([pre, postA, postB, area("prog", "99.99", 18)].map(data => ({ data, source: "Test" })), ambiguous).issues;
+  assert.ok(twoGrades.some(issue => issue.warning));
 });
 
 test("point XLSX import uses real row 6, preserves row numbers/leading zeroes and requires a separate date", async () => {
   const rows = await readSheet(sourceFile("NKK444_point_data_template.xlsx").pathname, 1);
   assert.equal(readPointRows(rows, "2026-03-16", "Punktvorlage").issues.length, 0);
   assert.equal(readPointRows(rows, "", "Punktvorlage").issues[0]?.code, "Error_c");
-  const cells = [7, 125, "B2", 2025, "Quercus robur", 12, 2025, 3, "52,50001", 13.40001, ""];
-  const imported = readPointRows([...rows.slice(0, 7), [], cells], "2026-03-16", "Punktvorlage");
+  const cells = [7, 125, "B2", 2026, "Quercus robur", 12, 2025, 3, "52,50001", 13.40001, ""];
+  const imported = readPointRows([...rows.slice(0, 7), [], cells], "2026-03-16", "Punktvorlage", "2025");
   assert.equal(imported.candidates[0]?.source, "Punktvorlage, Zeile 9");
   const result = validate(imported.candidates, catalogs);
   assert.deepEqual(result.issues, []);
   assert.equal(result.features[0]?.properties.merge_id, "125_B2_2025_00007");
+  assert.equal(result.features[0]?.properties.report_date, "2026-03-16");
   assert.deepEqual(result.features[0]?.geometry.coordinates, [13.40001, 52.50001]);
+  assert.match(readPointRows([...rows.slice(0, 7), [], cells], "2026-03-16", "Punktvorlage").issues[0]!.message, /Maßnahmenbeginn/);
+  const legacy = rows.slice(0, 7).map(row => [...row]);
+  legacy[5]![3] = "start_intervention";
+  const old = readPointRows([...legacy, [], [7, 125, "B2", 2025, ...cells.slice(4)]], "2026-03-16", "Alte Punktvorlage");
+  assert.deepEqual(validate(old.candidates, catalogs).issues, []);
   rows[5]![0] = "Objektnummer";
   assert.equal(readPointRows(rows, "2026-03-16", "Punktvorlage").issues[0]?.code, "Error_d");
 });
@@ -88,21 +96,25 @@ test("imports actual phase headers, checking part counts and the prognosis heade
   for (const phase of ["pre", "post", "prog"] as const) {
     const sheet = await readSheet(sourceFile(`NKK444_poly_data_template_${phase}.xlsx`).pathname, 1);
     const row = Object.fromEntries(sheet[5]!.map(key => [key, null]));
+    assert.equal(Object.hasOwn(row, "start_intervention"), false);
+    const { start_intervention: start, ...templateIdentity } = identity;
     const properties = {
-      ...row, ...identity, intervention_ident: "A3", merge_id: "125_A3_2025_7",
+      ...row, ...templateIdentity, intervention_ident: "A3", merge_id: "125_A3_SOLL_2045_7",
       [phase === "pre" ? "number_subareas" : `number_subareas_${phase}`]: 2,
       [phase === "pre" ? "report_date_pre" : "report_date_post"]: phase === "prog" ? "" : "2026-02-28",
       [`area_size_${phase}1`]: 100, [`biotope_code_${phase}1`]: "02.01.01.01",
       [`area_size_${phase}2`]: 200, [`biotope_code_${phase}2`]: "02.01.01.02",
     };
     const input = { type: "Feature", properties, geometry: polygon };
-    assert.match(readAreaPhase(input, phase, "GIS", catalogs).issues[0]!.message, /Geometrien stimmen nicht/);
+    assert.match(readAreaPhase(input, phase, "GIS", catalogs, start).issues[0]!.message, /Geometrien stimmen nicht/);
     const matching = { ...input, geometry: { type: "MultiPolygon", coordinates: [polygon.coordinates, polygon.coordinates] } };
-    const result = readAreaPhase(matching, phase, "GIS", catalogs);
+    assert.match(readAreaPhase(matching, phase, "GIS", catalogs).issues[0]!.message, /Maßnahmenbeginn/);
+    const result = readAreaPhase(matching, phase, "GIS", catalogs, start);
     assert.deepEqual(result.issues, []);
     assert.equal(result.candidates.length, 2);
     assert.equal((result.candidates[0]?.data as Feature).properties.report_date, phase === "prog" ? "2045-12-31" : "2026-02-28");
-    const explicit = readAreaPhase({ ...input, properties: { ...properties, subarea_number: 1 } }, phase, "GIS", catalogs);
+    assert.equal((result.candidates[0]?.data as Feature).properties.merge_id, "125_A3_2025_00007");
+    const explicit = readAreaPhase({ ...input, properties: { ...properties, subarea_number: 1 } }, phase, "GIS", catalogs, start);
     assert.match(explicit.issues[0]!.message, /nur 1 Geometrien/);
   }
 });

@@ -6,7 +6,9 @@ type ImportResult = { candidates: Candidate[]; issues: Issue[] };
 type Row = Record<string, unknown>;
 const identityColumns = ["nkk_objectnumber", "grant_number", "intervention_ident", "start_intervention"];
 const pointInputs = ["species", "diameter", "planting_year", "plant_age", "latitude", "longitude"];
-export const pointHeaders = [...identityColumns, ...pointInputs, "merge_id"];
+// Current template: column D holds the report date instead of the start year.
+export const pointHeaders = ["nkk_objectnumber", "grant_number", "intervention_ident", "report_date", ...pointInputs, "merge_id"];
+const legacyPointHeaders = [...identityColumns, ...pointInputs, "merge_id"];
 const filled = (value: unknown) => value != null && (typeof value !== "string" || value.trim() !== "");
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
 export const numeric = (value: unknown) => typeof value === "number" ? value :
@@ -15,12 +17,13 @@ export const objectNumber = (value: unknown) => {
   const number = typeof value === "number" ? String(value) : text(value);
   return /^\d{1,5}$/.test(number) ? number.padStart(5, "0") : number;
 };
-const identity = (row: Row): Identity => ({
+const identity = (row: Row, start?: unknown): Identity => ({
   nkk_objectnumber: objectNumber(row.nkk_objectnumber),
   grant_number: numeric(row.grant_number),
   intervention_ident: text(row.intervention_ident),
-  start_intervention: numeric(row.start_intervention),
+  start_intervention: numeric(filled(row.start_intervention) ? row.start_intervention : start),
 });
+const startMissing = "Jahr Maßnahmenbeginn fehlt. Die aktuelle Vorlage enthält diese Spalte nicht; bitte geben Sie das Jahr beim Import an.";
 
 function dateValue(value: unknown): string {
   if (value instanceof Date && Number.isFinite(value.getTime())) return value.toISOString().slice(0, 10);
@@ -31,11 +34,13 @@ function dateValue(value: unknown): string {
   return date;
 }
 
-export function readPointRows(rows: readonly (readonly unknown[])[], date: string, fileName: string): ImportResult {
+export function readPointRows(rows: readonly (readonly unknown[])[], date: string, fileName: string, start?: unknown): ImportResult {
   const candidates: Candidate[] = [];
   const issues: Issue[] = [];
   const keys = rows[5];
-  if (!keys || pointHeaders.some((key, index) => keys[index] !== key) || keys.slice(pointHeaders.length).some(filled)) {
+  const headers = [pointHeaders, legacyPointHeaders].find(headers =>
+    keys && headers.every((key, index) => keys[index] === key) && !keys.slice(headers.length).some(filled));
+  if (!headers) {
     return { candidates, issues: [{ code: "Error_d", source: fileName, message: "Die eingereichte Datei entspricht nicht der aktuellen Punktvorlage (Spalten in Zeile 6)." }] };
   }
   if (!isoDate(date)) {
@@ -43,17 +48,20 @@ export function readPointRows(rows: readonly (readonly unknown[])[], date: strin
   }
   rows.slice(7).forEach((cells, index) => {
     const source = `${fileName}, Zeile ${index + 8}`;
-    if (cells.slice(pointHeaders.length).some(filled)) {
+    if (cells.slice(headers.length).some(filled)) {
       issues.push({ code: "Error_d", source, message: "Die Zeile enthält Daten außerhalb der Vorlagenspalten." });
     }
-    if (!cells.slice(0, pointHeaders.length - 1).some(filled)) return;
-    const row = Object.fromEntries(pointHeaders.map((key, position) => [key, cells[position]]));
-    const id = identity(row);
+    if (!cells.slice(0, headers.length - 1).some(filled)) return;
+    const row = Object.fromEntries(headers.map((key, position) => [key, cells[position]]));
+    const id = identity(row, start);
+    if (!Number.isFinite(id.start_intervention)) issues.push({ code: "Error_c", source, message: startMissing });
+    // A full date in the row wins; the template documents a year here, so fall back to the date entered at import.
+    const rowDate = dateValue(row.report_date);
     candidates.push({ source, data: {
       type: "Feature",
       geometry: { type: "Point", coordinates: [numeric(row.longitude), numeric(row.latitude)] },
       properties: {
-        ...id, merge_id: mergeId(id), report_date: date, species: text(row.species),
+        ...id, merge_id: mergeId(id), report_date: isoDate(rowDate) ? rowDate : date, species: text(row.species),
         diameter: numeric(row.diameter), planting_year: numeric(row.planting_year), plant_age: numeric(row.plant_age),
       },
     } });
@@ -111,7 +119,7 @@ function splitGeometry(value: unknown, count: number): unknown[] {
   return value.coordinates.map(coordinates => ({ type, coordinates }));
 }
 
-export function readAreaPhase(input: unknown, phase: Phase, fileName: string, catalogs: Catalogs): ImportResult {
+export function readAreaPhase(input: unknown, phase: Phase, fileName: string, catalogs: Catalogs, start?: unknown): ImportResult {
   const { features, convertGeometry } = readGeoJson(input);
   const columns = areaColumns(phase);
   const result: ImportResult = { candidates: [], issues: [] };
@@ -131,7 +139,7 @@ export function readAreaPhase(input: unknown, phase: Phase, fileName: string, ca
       dateKey = onePresent(row, columns.date);
       onePresent(row, columns.mean);
       slotGrades = columns.slots.map(slot => onePresent(row, slot.grade));
-      const required = [...identityColumns, columns.count, "merge_id", "mean_calculation",
+      const required = [...identityColumns.filter(key => key !== "start_intervention"), columns.count, "merge_id", "mean_calculation",
         ...columns.slots.flatMap(slot => [slot.area, slot.code])];
       const missing = required.filter(key => !Object.hasOwn(row, key));
       if (missing.length) throw new Error(`Fehlende Spalten: ${missing.join(", ")}.`);
@@ -143,14 +151,12 @@ export function readAreaPhase(input: unknown, phase: Phase, fileName: string, ca
     try {
       const count = numeric(row[columns.count]);
       if (!Number.isInteger(count) || count < 1 || count > 6) throw new Error(`${labelFor("number_subareas")}: Zahl von 1 bis 6 erforderlich.`);
-      const id = identity(row);
+      const id = identity(row, start);
+      if (!Number.isFinite(id.start_intervention)) throw new Error(startMissing);
+      // The identifier is derived; template versions differ in how they build it, so it is recomputed here.
       const canonical = mergeId(id);
-      const originalId = text(row.merge_id);
-      // Excel concatenates the raw cell value, which can omit formatting-only leading zeroes.
-      const provided = originalId.split("_");
-      const matches = provided.length === 4 && /^\d{1,8}$/.test(provided[0]!) &&
-        `${Number(provided[0])}_${provided[1]}_${provided[2]}_${objectNumber(provided[3])}` === canonical;
-      const reportDate = dateValue(row[dateKey]) || (phase === "prog" && !filled(row[dateKey]) ? forecastDate : "");
+      const forecastYear = phase === "prog" && (!filled(row[dateKey]) || text(String(row[dateKey])) === forecastDate.slice(0, 4));
+      const reportDate = forecastYear ? forecastDate : dateValue(row[dateKey]);
       const properties = columns.slots.flatMap((slot, i) => {
         const gradeValue = row[slotGrades[i]!];
         const areaValue = row[slot.area];
@@ -161,7 +167,7 @@ export function readAreaPhase(input: unknown, phase: Phase, fileName: string, ca
         }
         const grades = catalogs.biotopes.get(code);
         const grade = filled(gradeValue) ? numeric(gradeValue) : grades?.length === 1 ? grades[0] : undefined;
-        return [{ ...id, merge_id: matches ? canonical : originalId, phase, report_date: reportDate,
+        return [{ ...id, merge_id: canonical, phase, report_date: reportDate,
           subarea_number: i + 1, area_size: numeric(areaValue), biotope_code: code, biotope_grade: grade }];
       });
       const geometry = convertGeometry(feature.geometry);
