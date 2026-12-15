@@ -16,11 +16,13 @@ h3, h4 { margin: .35rem 0; }
 .masthead p { margin: .5rem 0 0; }
 .eyebrow { color: #c4e7d6; font-weight: 650; letter-spacing: .045em; }
 main { padding: 1rem clamp(.75rem, 2.5vw, 2rem); }
+.validator-main { --page-gutter: clamp(.75rem, 2.5vw, 2rem); max-width: none; }
+.validator-main > .workspace { margin-inline: calc(-1 * var(--page-gutter)); }
 .button-row, .map-actions, .site-nav { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .site-nav { gap: 1rem; margin-top: .7rem; }
 .site-nav a { color: #d2eedf; }
 .workspace { display: grid; grid-template-columns: minmax(16rem, .75fr) minmax(0, 1.4fr); gap: 1rem; align-items: start; }
-.workspace.has-details { grid-template-columns: minmax(16rem, .8fr) minmax(17rem, .85fr) minmax(20rem, 1.4fr); }
+.workspace.has-details { grid-template-columns: minmax(16rem, .8fr) clamp(17rem, 26vw, 23.4rem) minmax(20rem, 1.4fr); }
 .panel { background: white; border: 1px solid var(--border); border-radius: .75rem; padding: 1rem; min-width: 0; }
 .detail-panel { max-height: 75vh; overflow-y: auto; }
 .detail-header { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
@@ -77,6 +79,7 @@ footer { padding: 1rem .25rem; font-size: .85rem; }
 #downloads { border: 1px solid var(--border); border-radius: .35rem; padding: .65rem; }
 #import-panel { margin: 0 0 1rem; }
 #import-panel summary { font-weight: 700; cursor: pointer; }
+.unsaved-work { margin-top: 1rem; padding: .55rem .75rem; border: 1px solid #bd9a55; border-radius: .35rem; background: #fff4dc; color: #65420b; }
 #attribute-dialog { border: 1px solid var(--border); border-radius: .75rem; width: min(42rem, 95vw); max-height: 88vh; padding: 1.25rem; }
 #attribute-dialog::backdrop { background: #142e3690; }
 #issues { padding-left: 1.25rem; }
@@ -113,6 +116,7 @@ footer { padding: 1rem .25rem; font-size: .85rem; }
 }
 @media (max-width: 680px) {
   .workspace, .workspace.has-details { grid-template-columns: minmax(0, 1fr); }
+  .validator-main > .workspace { margin-inline: 0; }
   .detail-panel { max-height: none; }
   .map-panel { position: static; }
   #map { height: 54vh; min-height: 320px; }

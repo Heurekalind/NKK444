@@ -87,7 +87,7 @@ export async function exportResult(format: ExportFormat, features: Feature[], wa
   if (format === "zip" || format === "xlsx") {
     if (format === "xlsx") {
       save(await workbook(base, features));
-      return "Excel-Arbeitsmappe zum Download bereitgestellt.";
+      return { message: "Excel-Arbeitsmappe zum Download bereitgestellt.", backup: true };
     }
     if (!options.geojson && !options.excel) throw new Error("Bitte mindestens ein Format für das ZIP auswählen.");
     const files = options.geojson ? [createFile(base, features, "wgs84")] : [];
@@ -96,12 +96,12 @@ export async function exportResult(format: ExportFormat, features: Feature[], wa
     const bytes = await new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => zip(
       Object.fromEntries(files.map(file => [file.name, file.bytes])), (error, bytes) => error ? reject(error) : resolve(new Uint8Array(bytes))));
     save({ name: `${base}.zip`, type: "application/zip", bytes });
-    return "ZIP zum Download bereitgestellt.";
+    return { message: "ZIP zum Download bereitgestellt.", backup: true };
   }
   if (format !== "email") {
     const files = [...grouped].map(([key, items]) => createFile(key, items, format));
     for (const file of files) save(file);
-    return `${files.length} Datei(en) zum Download bereitgestellt.`;
+    return { message: `${files.length} Datei(en) zum Download bereitgestellt.`, backup: format !== "csv" && files.length === 1 };
   }
   const boundary = `nkk444-${crypto.randomUUID()}`;
   const ids = [...new Set(features.map(feature => feature.properties.merge_id))];
@@ -120,5 +120,5 @@ export async function exportResult(format: ExportFormat, features: Feature[], wa
     "Content-Transfer-Encoding: base64", `Content-Disposition: attachment; filename="${file.name}"`, "", base64(file.bytes));
   parts.push(`--${boundary}--`, "");
   save({ name: "NKK444-Einreichung.eml", type: "message/rfc822", bytes: encode(parts.join("\r\n")) });
-  return "Öffnen Sie den E-Mail-Entwurf, ergänzen Sie die Empfängeradresse und prüfen Sie die Anhänge. Es wurde nichts versendet.";
+  return { message: "Öffnen Sie den E-Mail-Entwurf, ergänzen Sie die Empfängeradresse und prüfen Sie die Anhänge. Es wurde nichts versendet.", backup: true };
 }
