@@ -4,95 +4,149 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Natürlicher Klimaschutz in Kommunen – Standortdaten</title>
+    <link rel="stylesheet" href="../node_modules/leaflet/dist/leaflet.css">
+    <link rel="stylesheet" href="../src/style.css">
   </head>
-  <body>
-    <header class="masthead">
-      <div>
-        <p class="eyebrow">KfW-Förderprogramm 444 · Standortdaten</p>
-        <h1>Natürlicher Klimaschutz in Kommunen</h1>
-        <p>Maßnahmen auf der Karte erfassen, fachlich prüfen und zur Einreichung vorbereiten.</p>
-        <nav class="site-nav"><a href="../index.html">Anwendungsfälle</a><a href="../dokumentation.html">Dokumentation</a></nav>
+  <body class="app">
+    <header class="masthead compact">
+      <div class="masthead-inner">
+        <div class="brand">
+          <p class="eyebrow">KfW-Förderprogramm 444 · Standortdaten</p>
+          <h1>Natürlicher Klimaschutz in Kommunen</h1>
+        </div>
+        <nav class="site-nav" aria-label="Seiten">
+          <a href="../index.html">Anwendungsfälle</a>
+          <a class="guide-link" href="../dokumentation.html" target="_blank" rel="noopener" aria-label="Anleitung und Nutzerhandbuch (öffnet in neuem Tab)">Anleitung ↗</a>
+        </nav>
       </div>
     </header>
-    <main>
+    <main class="validator-main">
       <div id="startup" role="alert" hidden></div>
-      <details id="import-panel" class="panel">
-        <summary>Dateien laden</summary>
-        <div id="import-form"></div>
-      </details>
+
+      <section id="measure-panel" class="panel step-panel measure-panel" aria-labelledby="measure-title">
+        <div class="panel-head">
+          <h2 id="measure-title"><span class="step" aria-hidden="true">1</span> Maßnahme wählen</h2>
+          <p class="panel-sub">Zuschussnummer und Maßnahmenbeginn werden einmal je Maßnahme abgefragt.</p>
+        </div>
+        <div class="measure-bar">
+          <div class="field measure-choice">
+            <label for="measure-select">Maßnahme</label>
+            <select id="measure-select"></select>
+          </div>
+          <div id="measure-active" class="measure-active" aria-live="polite"></div>
+        </div>
+        <details id="import-panel" class="import-panel">
+          <summary>Oder vorhandene Dateien laden <span>GeoJSON, Excel-Arbeitsmappe, Excel- und GIS-Vorlagen</span></summary>
+          <div id="import-form"></div>
+        </details>
+      </section>
+
       <div class="workspace">
-        <section class="panel attribute-panel" aria-labelledby="table-title">
-          <h2 id="table-title">Standorte</h2>
-          <p>Wählen Sie einen Standort in der Liste oder auf der Karte, um seine Attribute und Prüfergebnisse zu sehen.</p>
-          <div id="table-filters"></div>
+        <section class="panel list-panel" aria-labelledby="table-title">
+          <div class="panel-head">
+            <h2 id="table-title"><span class="step" aria-hidden="true">2</span> Standorte erfassen</h2>
+            <div id="list-tools" class="panel-tools"></div>
+          </div>
+          <div id="table-filters" class="filter-bar"></div>
+          <p id="table-intro" class="panel-sub">Wählen Sie einen Standort in der Liste oder auf der Karte, um seine Angaben zu sehen und zu bearbeiten.</p>
           <div id="table-scroll" class="table-scroll" role="region" aria-label="Standortübersicht" tabindex="0"></div>
         </section>
+
         <aside class="panel detail-panel" id="location-details" aria-labelledby="detail-title" hidden>
-          <div class="detail-header">
+          <div class="panel-head">
             <h2 id="detail-title">Standortdetails</h2>
-            <button type="button" id="close-details" aria-label="Standortdetails schließen">Schließen</button>
+            <button type="button" id="close-details" class="small" aria-label="Standortdetails schließen">Schließen</button>
           </div>
-          <div id="detail-fields"></div>
-          <div id="selection-actions" class="button-row"></div>
+          <div class="panel-body">
+            <div id="detail-fields"></div>
+            <div id="selection-actions"></div>
+          </div>
         </aside>
+
         <section class="panel map-panel" aria-labelledby="map-title">
-          <div class="map-header">
+          <div class="panel-head">
             <h2 id="map-title">Karte</h2>
             <div class="map-actions">
-              <button id="fit" type="button">Alle Standorte zeigen</button>
+              <button id="fit" type="button" class="small">Alle Standorte zeigen</button>
             </div>
           </div>
-          <form id="search" class="search" role="search">
-            <label for="place-query">Ort, Straße oder Postleitzahl</label>
-            <div><input id="place-query" type="search" placeholder="z. B. 60311 Frankfurt" required minlength="2"><button type="submit">Suchen</button></div>
-            <small>Externe Suche mit Daten von <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Keine vertraulichen Suchtexte eingeben.</small>
-          </form>
-          <div id="search-results" aria-live="polite"></div>
-          <div class="button-row map-tools" aria-label="Standort zeichnen">
-            <button type="button" data-draw="Point">Punkt zeichnen</button>
-            <button type="button" data-draw="LineString">Linie zeichnen</button>
-            <button type="button" data-draw="Polygon">Fläche zeichnen</button>
+          <div class="map-toolbar">
+            <div class="map-tools" role="group" aria-label="Standort zeichnen">
+              <button type="button" class="primary" data-draw="Point">Baumstandort setzen</button>
+              <button type="button" class="primary" data-draw="Polygon">Teilfläche zeichnen</button>
+              <span id="draw-hint" class="hint"></span>
+            </div>
+            <form id="search" class="search" role="search">
+              <label for="place-query" class="visually-hidden">Ort, Straße oder Postleitzahl</label>
+              <input id="place-query" type="search" placeholder="Ort, Straße oder PLZ suchen" required minlength="2"
+                title="Externe Suche mit Daten von OpenStreetMap. Keine vertraulichen Suchtexte eingeben.">
+              <button type="submit">Suchen</button>
+            </form>
           </div>
+          <div id="search-results" aria-live="polite"></div>
           <div id="drawing" class="drawing" aria-live="polite" hidden>
             <span id="drawing-hint"></span>
-            <button type="button" id="finish-drawing">Zeichnung übernehmen</button>
-            <button type="button" id="cancel-drawing">Abbrechen</button>
+            <button type="button" id="finish-drawing" class="small primary">Zeichnung übernehmen</button>
+            <button type="button" id="cancel-drawing" class="small">Abbrechen</button>
           </div>
           <div id="map" aria-label="Karte der Maßnahmenstandorte"></div>
           <div class="map-footer">
-            <div class="button-row basemaps">
-              <label for="basemap">Hintergrundkarte</label>
-              <select id="basemap">
+            <div class="basemaps">
+              <label for="basemap">Hintergrund</label>
+              <select id="basemap" class="small">
                 <option value="osm" selected>OpenStreetMap</option>
                 <option value="esri">Esri Satellit</option>
                 <option value="none">Ohne Hintergrundkarte</option>
               </select>
             </div>
-            <div class="button-row basemap-links">
-              <span>Kartenausschnitt extern öffnen:</span>
+            <div class="basemap-links">
+              <span>Ausschnitt öffnen in</span>
               <a id="google-roadmap" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>
               <a id="google-satellite" target="_blank" rel="noopener noreferrer">Google Satellite ↗</a>
             </div>
             <small id="basemap-status" role="status" hidden></small>
-            <small>Beim Laden einer Hintergrundkarte oder Öffnen eines externen Links wird der Kartenausschnitt an den jeweiligen Anbieter übermittelt. Standortdateien bleiben im Browser.</small>
+            <small class="map-note">Ortssuche, Hintergrundkarten und externe Links übermitteln nur den Kartenausschnitt bzw. Suchtext an den Anbieter (OpenStreetMap, Esri, Google). Standortdaten bleiben im Browser.</small>
           </div>
         </section>
       </div>
-      <dialog id="attribute-dialog" aria-labelledby="dialog-title"></dialog>
-      <section id="results" class="panel" aria-labelledby="results-title">
-        <h2 id="results-title" tabindex="-1">Prüfergebnis</h2>
-        <p id="result-summary" role="status"></p>
+
+      <dialog id="attribute-dialog" class="app-dialog" aria-labelledby="dialog-title"></dialog>
+      <dialog id="measure-dialog" class="app-dialog narrow" aria-labelledby="measure-dialog-title"></dialog>
+
+      <section id="results" class="panel step-panel" aria-labelledby="results-title">
+        <div class="panel-head">
+          <h2 id="results-title" tabindex="-1"><span class="step" aria-hidden="true">3</span> Prüfen und exportieren</h2>
+        </div>
+        <p id="result-summary" class="result-banner is-empty" role="status"></p>
         <ul id="issues"></ul>
-        <fieldset id="downloads" class="button-row" disabled>
-          <legend>Speichern und exportieren</legend>
-          <label><input type="checkbox" id="zip-geojson" checked> GeoJSON (WGS84)</label>
-          <label><input type="checkbox" id="zip-excel" checked> Excel</label>
-          <button class="primary" type="button" data-export="zip">ZIP herunterladen</button>
-          <button type="button" data-export="xlsx">Excel (.xlsx)</button>
-          <button type="button" data-export="wgs84">GeoJSON (WGS84)</button>
-          <button type="button" data-export="utm">GeoJSON (EPSG:25832)</button>
-          <button type="button" data-export="csv">Prüftabelle (CSV)</button>
-          <button type="button" data-export="email">E-Mail-Entwurf (.eml)</button>
+        <div id="unsaved-work" class="unsaved-work" role="status" hidden>
+          Noch nicht exportierte Standortdaten oder Entwürfe. Beim Verlassen der Seite können sie verloren gehen.
+        </div>
+        <fieldset id="downloads" class="export-grid" disabled>
+          <legend class="visually-hidden">Speichern und exportieren</legend>
+          <div class="export-card">
+            <h3>Arbeitsstand sichern</h3>
+            <p>ZIP-Datei zum späteren Weiterarbeiten. Sie kann unter „Dateien laden“ wieder geöffnet werden.</p>
+            <div class="checks">
+              <label><input type="checkbox" id="zip-geojson" checked> GeoJSON (WGS84)</label>
+              <label><input type="checkbox" id="zip-excel" checked> Excel-Arbeitsmappe</label>
+            </div>
+            <button class="primary" type="button" data-export="zip">ZIP herunterladen</button>
+          </div>
+          <div class="export-card">
+            <h3>Einzelne Dateien</h3>
+            <p>Je Maßnahme eine GeoJSON-Datei; die Excel-Arbeitsmappe enthält alle Angaben und die Biotopwerte.</p>
+            <div class="export-buttons">
+              <button type="button" data-export="xlsx">Excel (.xlsx)</button>
+              <button type="button" data-export="wgs84">GeoJSON (WGS84)</button>
+              <button type="button" data-export="utm">GeoJSON (EPSG:25832)</button>
+            </div>
+          </div>
+          <div class="export-card">
+            <h3>Einreichen</h3>
+            <p>E-Mail-Entwurf mit Übersicht und Anlagen (EPSG:25832, Excel). Öffnen Sie ihn im E-Mail-Programm und ergänzen Sie den Empfänger.</p>
+            <button type="button" data-export="email">E-Mail-Entwurf (.eml)</button>
+          </div>
         </fieldset>
         <p id="export-message" role="status"></p>
       </section>

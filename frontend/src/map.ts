@@ -1,12 +1,11 @@
 import L from "leaflet";
-import "leaflet/dist/leaflet.css";
 import { isRecord } from "./model.ts";
 import { button, byId, element } from "./ui.ts";
 import type { Geometry, Position } from "./model.ts";
 import type { MapRow } from "./records.ts";
 
 export type DrawType = "Point" | "Polygon" | "LineString";
-const colors = { pre: "#9b4717", post: "#007861", prog: "#6347bb", point: "#184eb5", unknown: "#566366" };
+const colors = { pre: "#9b4717", post: "#007861", prog: "#6347bb", point: "#184eb5", unknown: "#566366", other: "#8a9894" };
 const germany: L.LatLngExpression = [51.16, 10.45];
 const polygonSnapPixels = 16;
 const position = (latlng: L.LatLng): Position => [Number(latlng.lng.toFixed(7)), Number(latlng.lat.toFixed(7))];
@@ -54,7 +53,7 @@ function addBasemaps(map: L.Map) {
   googleLinks();
 }
 
-export function createMap(onSelect: (key: string) => void) {
+export function createMap(onSelect: (key: string) => void, onDraftChange: (dirty: boolean) => void) {
   const node = byId("map", "div");
   const map = L.map(node, { worldCopyJump: true, maxZoom: 19, zoomControl: false }).setView(germany, 6);
   L.control.zoom({ zoomInTitle: "Vergrößern", zoomOutTitle: "Verkleinern" }).addTo(map);
@@ -76,10 +75,11 @@ export function createMap(onSelect: (key: string) => void) {
     byKey.clear();
     for (const row of rows) {
       const active = row.key === selected;
+      const muted = row.color === "other" && !active;
       const color = active ? "#ec8c00" : colors[row.color];
       const layer = L.geoJSON(row.geometry, {
-        style: { color, weight: active ? 5 : 3, fillOpacity: active ? 0.26 : 0.15, bubblingMouseEvents: false },
-        pointToLayer: (_, ll) => L.circleMarker(ll, { color, radius: active ? 10 : 7, fillOpacity: 0.75, bubblingMouseEvents: false }),
+        style: { color, weight: active ? 5 : muted ? 2 : 3, opacity: muted ? 0.7 : 1, fillOpacity: active ? 0.26 : muted ? 0.06 : 0.15, bubblingMouseEvents: false },
+        pointToLayer: (_, ll) => L.circleMarker(ll, { color, radius: active ? 10 : muted ? 5 : 7, fillOpacity: muted ? 0.35 : 0.75, bubblingMouseEvents: false }),
       }).bindTooltip(element("span", row.label));
       layer.on("click", (event: L.LeafletMouseEvent) => {
         if (drawing) addPosition(event.latlng, event.containerPoint);
@@ -104,6 +104,7 @@ export function createMap(onSelect: (key: string) => void) {
     closingEdge = undefined;
     controls.hidden = true;
     node.classList.remove("is-drawing", "is-snapped");
+    onDraftChange(false);
     map.invalidateSize();
   }
   function startDraw(type: DrawType, onDraw: (geometry: Geometry) => void) {
@@ -141,7 +142,11 @@ export function createMap(onSelect: (key: string) => void) {
         icon: L.divIcon({ className: "vertex-handle", iconSize: [16, 16] }),
         title: "Stützpunkt verschieben",
       }).addTo(sketch);
-      marker.on("drag", () => { move(position(marker.getLatLng().wrap())); redraw(); });
+      marker.on("drag", () => {
+        move(position(marker.getLatLng().wrap()));
+        redraw();
+        onDraftChange(true);
+      });
     }
     function line(points: Position[], closed = false) {
       points.slice(0, closed ? -1 : points.length).forEach((at, index) => handle(at, next => {
@@ -189,6 +194,7 @@ export function createMap(onSelect: (key: string) => void) {
     }
     if (drawing.positions.some(p => p[0] === next[0] && p[1] === next[1])) return;
     drawing.positions.push(next);
+    onDraftChange(true);
     highlightSnap(false);
     sketch.clearLayers();
     const points = drawing.positions.map(latLng);
@@ -231,7 +237,11 @@ export function createMap(onSelect: (key: string) => void) {
   finish.addEventListener("click", finishDrawing);
   byId("cancel-drawing", "button").addEventListener("click", stopDraw);
   byId("fit", "button").addEventListener("click", () => fit());
-  new ResizeObserver(() => map.invalidateSize({ debounceMoveend: true })).observe(node);
+  const resize = () => map.invalidateSize({ debounceMoveend: true });
+  new ResizeObserver(resize).observe(node);
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) requestAnimationFrame(resize);
+  });
 
   const search = byId("search", "form");
   const query = byId("place-query", "input");
