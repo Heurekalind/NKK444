@@ -8,7 +8,7 @@ Repeated entries point (B2;B3EB):
 - diameter (int 1 to 999)
 - planting_year (int 1900 to 2999)
 - plant_age (0 to 50)
-- report_date (year)  
+- report_date (YYYY)  
   
 Repeated entries point (B4):
 - species (Eingabevorschläge aus Genus_species_global_tree_search_clean.csv)
